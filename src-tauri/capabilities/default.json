@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: core IPC only. No fs/shell plugins; all file access goes through typed commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

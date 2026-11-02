@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/librarian-core", "src-tauri"]
+# The Tauri shell needs WebView2 (Windows) / WebKitGTK (Linux); core builds anywhere.
+default-members = ["crates/librarian-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+
+[workspace.dependencies]
+librarian-core = { path = "crates/librarian-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,109 +1,98 @@
-# NetLimiterLite
+# Librarian
 
-A lightweight, NetLimiter-style per-process bandwidth monitor and throttler for Windows, aimed at
-gamers who want to cap/prioritize bandwidth for specific processes (e.g. throttle a background
-downloader while a game is running).
+A Windows 11 desktop app with two modules:
 
-## Why WinDivert instead of a custom WFP driver
+- **Librarian** watches messy folders and renames, sorts, and (soon) dedupes files.
+- **Tuner** (phases 4–6) scans the PC and applies measured, reversible performance changes.
 
-Real per-process, per-connection traffic shaping on Windows requires intercepting packets below
-the socket layer. There are two ways to do that:
-
-1. **Windows Filtering Platform (WFP)** — the approach NetLimiter itself uses. Requires writing
-   and code-signing your own kernel-mode callout driver. This can't be built or tested in this
-   sandbox (no Windows kernel toolchain, no code-signing cert), and even on a real machine it's a
-   multi-week undertaking with a steep debugging cost (BSODs on mistakes).
-2. **[WinDivert](https://reqrypt.org/windivert.html)** — a mature, already-signed Windows Packet
-   Divert driver with a simple user-mode API. You install their driver once (no custom signing
-   needed) and filter/delay/drop packets from ordinary user-mode code. This is what tools like
-   NetBalancer and various game-boost utilities use in practice.
-
-This project uses WinDivert. That means:
-- No custom kernel driver to write, sign, or ship.
-- Everything here is buildable/testable in normal C# tooling.
-- **Caveat:** you still need to run the WinDivert driver install + this app **as Administrator on
-  a real Windows machine** — it cannot run or be tested inside this Linux sandbox. This repo is
-  the full design + scaffold; final build/run/signing of the installer happens on your machine.
-
-## Destiny 2 Priority Mode
-
-A built-in profile (`GamingPriorityProfile.Destiny2()`) recognizes `destiny2.exe` and
-`bungielauncher.exe`. When enabled and either process is active, every *other* process with
-network activity gets automatically capped (defaults: 200 KB/s down, 50 KB/s up) so Destiny 2 gets
-the rest of the connection - useful for stopping a background download, cloud backup, or update
-from causing lag spikes/disconnects mid-activity. The cap only applies while Destiny 2 is actually
-running, and never applies to Destiny 2 or the launcher themselves. Manual per-process limits you
-set always take precedence over this profile. See `PriorityModeController` in
-`NetLimiterLite.Core/Throttling` and the "Destiny 2 Priority Mode" panel in the app.
-
-## Global Hotkeys
-
-`NetLimiterLite.App/Hotkeys/GlobalHotkeyManager` registers Windows global hotkeys
-(`RegisterHotKey`) so you can control the app while a game has focus, without alt-tabbing out.
-Bindings are data (`HotkeyBinding` in `NetLimiterLite.Core.Model`) persisted to
-`%APPDATA%/NetLimiterLite/hotkeys.json`, editable from the "Global Hotkeys" panel by clicking a
-binding's button and pressing the new combo. Defaults:
-
-| Action | Default |
-| --- | --- |
-| Toggle Destiny 2 Priority Mode | Ctrl+Alt+D |
-| Pause / Resume All Throttling | Ctrl+Alt+P |
-| Re-apply Current Limits | Ctrl+Alt+A |
-
-## Explicitly out of scope
-
-A couple of requested features aren't in this repo on purpose:
-
-- **Auto-clicker / input macros** - automating clicks/keypresses is input automation, which most
-  games' (including Destiny 2's) terms of service treat as cheating regardless of what it's
-  clicking. Not something this tool will do.
-- **"2nd instance" / multiboxing mode** - running multiple simultaneous game clients on one
-  account is against Bungie's ToS and is used to bypass vendor/loot cooldowns or account
-  restrictions. That's an exploit, not a networking feature, so it's not part of this tool.
-
-This project stays scoped to managing *your own machine's* network traffic (monitoring/throttling
-processes), which doesn't require touching game state, memory, or packets in a way that affects
-other players or violates a game's rules.
-
-## Architecture
-
-```
-NetLimiterLite.sln
-  src/
-    NetLimiterLite.Core/       - platform-agnostic logic (net8.0)
-      Netstat/                 - TCP/UDP table -> PID mapping (GetExtendedTcpTable/UdpTable)
-      Diversion/               - WinDivert wrapper: packet capture, per-flow bucketing
-      Throttling/              - token-bucket rate limiter, per-process rules
-      Model/                   - ProcessFlow, BandwidthRule, LiveStats
-    NetLimiterLite.App/        - WPF UI (net8.0-windows), tray icon, process list, sliders
-    NetLimiterLite.Tests/      - unit tests for rate limiter / rule matching (no WinDivert needed)
-  docs/
-    ARCHITECTURE.md
-    WINDOWS_SETUP.md
-```
-
-## Core design
-
-- **Packet interception**: open a WinDivert handle with filter `outbound or inbound` (or split
-  in/out into two handles for accurate direction accounting). Every captured packet is parsed for
-  its 5-tuple (proto, local/remote addr+port).
-- **Process attribution**: on each capture, look up the owning PID via
-  `GetExtendedTcpTable`/`GetExtendedUdpTable`, cached and refreshed periodically (connections are
-  short-lived; a 1-2s cache TTL is enough since games use long-lived sockets).
-- **Rate limiting**: token-bucket per (PID, direction). If a bucket has tokens, packet is
-  re-injected immediately (`WinDivertSend`); otherwise it's queued and released on a timer tied to
-  the configured rate. This gives smooth throttling instead of hard packet drops (which would look
-  like packet loss to a game).
-- **Rules**: user sets a rate cap (KB/s) or priority tier per process name/path. Rules persist to a
-  local JSON config (`%APPDATA%/NetLimiterLite/rules.json`).
-- **UI**: live list of processes with active sockets, current up/down throughput, and a slider/text
-  box per process for the cap. System tray icon for quick pause/resume of all throttling.
+The core rule for both: **every action is previewed, logged, and reversible.** Nothing is ever
+permanently deleted, and no file is ever overwritten.
 
 ## Status
 
-This is a scaffold: project structure, interfaces, and the rate-limiter/rule-matching logic (which
-needs no Windows-specific APIs) are implemented and unit-tested here. The WinDivert P/Invoke layer
-and WPF UI are stubbed with clear TODOs — they need a Windows machine with the WinDivert SDK to
-build and test.
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Skeleton, watcher, readiness checks, rules, rename templates, dry-run, journal, undo | **Built.** Core acceptance tests pass. |
+| 2 | Staged dedupe, Zone.Identifier, PDF/EXIF/audio extraction | Zone.Identifier reader is in; the rest is next |
+| 3 | Ollama classification and review queue | Planned |
+| 4–6 | Tuner scan, elevated helper apply/revert, profiles, local API | Planned |
 
-See `docs/WINDOWS_SETUP.md` for exact next steps to finish and run this on Windows.
+## Layout
+
+```
+crates/librarian-core/   Rust library: all file logic, no UI. Builds and tests on any OS.
+  src/rules.rs            rule matching (extension, regex, size, age, download source); first match wins
+  src/template.rs         {mdate:yyyy-MM-dd}_{source}_{name}.{ext} style templates
+  src/sanitize.rs         Windows-safe names: reserved names, illegal chars, trailing dots, MAX_PATH
+  src/readiness.rs        temp/partial filters, size-stable-for-N-seconds, exclusive-open probe, backoff
+  src/exclusions.rs       system dirs, game libraries, git repos, cloud placeholders, user paths
+  src/planner.rs          candidates + rules -> collision-free plan ("name (2).ext"); touches nothing
+  src/fsops.rs            no-overwrite moves; cross-volume = copy, fsync, verify BLAKE3, then remove source
+  src/executor.rs         journal row written *before* each move; crash reconciliation
+  src/undo.rs             undo by action / batch / time range; verifies hash first
+  src/watcher.rs          notify + debouncer feeding the readiness tracker
+  src/db.rs               SQLite schema: settings, folders, rules, batches, journal
+  tests/                  Phase 1 acceptance (1,000-file fixture) and real-watcher tests
+src-tauri/               Tauri 2 shell: tray icon, typed commands, watcher wiring
+ui/                      React + TypeScript + Vite front end (runs on mock data in a browser)
+scripts/New-Fixtures.ps1 Windows fixture generator (Zone.Identifier streams, locks, duplicates)
+scripts/make_icons.py    Placeholder icon generator
+```
+
+## Safety model (Phase 1)
+
+- **New rules always start in dry-run.** The backend enforces this, not only the UI. Dry-run actions
+  show up in the preview and are skipped on apply until you promote the rule.
+- **Readiness.** `.crdownload`, `.part`, `.tmp`, `.partial`, `~$*` and similar files are never
+  touched. A file must keep the same size and mtime for `stable_secs` (default 10) and open with
+  exclusive access (`share_mode(0)`). Locked files are retried with exponential backoff.
+- **Never overwrite.** Moves use `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`. Collisions
+  get ` (2)`, ` (3)`, and so on. Cross-volume moves copy to a `.librarian-partial` file, fsync,
+  verify the hash, publish without replace, and only then remove the source.
+- **Journal first.** Each move is recorded (old path, new path, BLAKE3 hash, size, rule) as
+  `pending` before it runs. At startup, any `pending` rows are reconciled against the disk.
+- **Undo** works per action, per batch, or for a time range. It re-hashes the file and refuses to
+  move it if its content changed. If the original name is taken, it restores alongside as ` (n)`.
+- **Scope.** Watched folders are non-recursive by default, so sorted subfolders are never
+  re-processed. Rule templates cannot escape the watched folder with `..`.
+- **No IPC path injection.** The UI never sends file paths to move. `run_now` re-plans on the
+  backend. The Tauri capability grants `core:default` only, with no fs or shell plugins.
+
+## Develop
+
+Prerequisites (Windows): Rust stable, Node 20+, WebView2 (included in Windows 11), and the
+Tauri CLI (`cargo install tauri-cli --version "^2"`).
+
+```bash
+cargo test                      # core unit + acceptance tests (any OS)
+```
+
+```bash
+npm --prefix ui install
+```
+
+```bash
+npm --prefix ui run dev         # UI only, on mock data, at http://localhost:5173
+```
+
+```bash
+cd src-tauri && cargo tauri dev # full desktop app
+```
+
+```bash
+cd src-tauri && cargo tauri build   # NSIS + MSI installers
+```
+
+On first launch Librarian seeds Downloads (enabled), Desktop and Documents (disabled), plus eight
+starter rules, all in dry-run. The database lives at `%APPDATA%\com.arkhon.librarian\librarian.db`.
+
+Fixtures for manual testing in a VM:
+
+```powershell
+.\scripts\New-Fixtures.ps1 -Path C:\LibrarianFixtures -Count 1000 -HoldLock
+```
+
+## Non-goals
+
+No cloud sync, accounts, or telemetry. No permanent deletion (the Recycle Bin is the floor). No
+unverified registry "tweak packs". No driver updates or overclocking.
