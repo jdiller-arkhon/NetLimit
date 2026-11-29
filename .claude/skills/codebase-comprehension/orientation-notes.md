@@ -1,0 +1,12 @@
+# Orientation notes (fill in)
+- Framework/versions:
+- Package manager / scripts (dev, build, test, lint, typecheck):
+- Routing model & key routes:
+- Data layer (ORM, DB, migrations dir):
+- Auth:
+- Validation lib:
+- Styling system / tokens location:
+- Test runners & locations:
+- Conventions (naming, errors, imports):
+- Closest analogue to my task:
+- Gotchas noticed:
