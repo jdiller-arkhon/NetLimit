@@ -1,0 +1,11 @@
+# Removed / deprecated in Next.js 16 (per nextjs.org/blog/next-16)
+- Sync `params`, `searchParams`, `cookies()`, `headers()`, `draftMode()` → must `await`.
+- `middleware.ts` → deprecated; rename to `proxy.ts`, export `proxy`.
+- `revalidateTag(tag)` single-arg → `revalidateTag(tag, profile)` or `updateTag(tag)` in actions.
+- `experimental.ppr`, `experimental_ppr`, `experimental.dynamicIO` → `cacheComponents: true`.
+- `next lint` removed → run ESLint/Biome directly.
+- AMP removed. `serverRuntimeConfig`/`publicRuntimeConfig` removed → env vars.
+- `images.domains` deprecated → `images.remotePatterns`. `next/legacy/image` deprecated.
+- Parallel route slots need explicit `default.js`.
+- Node ≥ 20.9 required. Turbopack is default bundler (`--webpack` to opt out).
+- Pages Router: still supported but new work goes in App Router.

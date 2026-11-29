@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Primitives + semantic tokens (Tailwind v4). Generates utilities like bg-surface, text-fg-muted. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  --color-surface: oklch(0.985 0.005 80);
+  --color-surface-raised: oklch(1 0 0);
+  --color-fg: oklch(0.22 0.02 60);
+  --color-fg-muted: oklch(0.45 0.02 60);
+  --color-accent: oklch(0.55 0.13 20);
+  --color-accent-fg: oklch(0.99 0 0);
+  --color-border: oklch(0.88 0.01 70);
+  --color-danger: oklch(0.55 0.2 27);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@layer base {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-surface: oklch(0.18 0.01 60);
+      --color-surface-raised: oklch(0.23 0.01 60);
+      --color-fg: oklch(0.95 0.01 80);
+      --color-fg-muted: oklch(0.72 0.02 70);
+      --color-border: oklch(0.32 0.01 60);
+    }
+  }
+}
+/* Values are examples — verify contrast of every pair with a checker before shipping. */
